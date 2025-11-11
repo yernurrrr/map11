@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Карта объектов (3 колонки)</title>
+    <style>
+        :root {
+            --primary-color: #0056b3;
+            --light-bg: #f0f2f5;
+            --white-bg: #ffffff;
+            --border-color: #ddd;
+            --shadow-light: 0 4px 12px rgba(0,0,0,0.08);
+            --shadow-heavy: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+            /* Ваш фон (как и был) */
+            background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url('background.jpg');
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+
+            margin: 0;
+            padding: 0;
+            color: #333;
+        }
+
+        /* --- 1. Шапка --- */
+        h1 {
+            text-align: center;
+            color: var(--white-bg);
+            background-color: var(--primary-color);
+            padding: 20px 10px;
+            margin: 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        /* --- 2. Основной макет (3 КОЛОНКИ) --- */
+        .page-wrapper {
+            display: flex;
+            flex-direction: row;
+            max-width: 1800px;
+            margin: 20px auto;
+            padding: 0 15px;
+            gap: 20px; /* Отступ между колонками */
+        }
+
+        /* --- 3. Боковое меню (Левая колонка) --- */
+        .sidebar {
+            flex: 0 0 300px; /* Фиксированная ширина 300px */
+            background-color: var(--white-bg);
+            border-radius: 8px;
+            box-shadow: var(--shadow-light);
+            padding: 15px;
+            height: fit-content;
+        }
+        .sidebar h2 {
+            margin-top: 0;
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--light-bg);
+            padding-bottom: 10px;
+        }
+        #sidebar-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 700px;
+            overflow-y: auto;
+        }
+        #sidebar-list li {
+            padding: 12px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        #sidebar-list li:hover {
+            background-color: var(--light-bg);
+            color: var(--primary-color);
+        }
+
+        /* --- 4. Карта (Центральная колонка) --- */
+        .map-wrapper { /* Раньше назывался .main-content */
+            flex: 1; /* Занимает все оставшееся место */
+            position: relative;
+        }
+
+        .map-container {
+            position: relative;
+            width: 100%;
+            height: auto;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-light);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .map-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* --- 5. Точки (Метки) (без изменений) --- */
+        .dot {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background-color: #ff0000;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(0,0,0,0.6);
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            animation: pulse 2s infinite;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .dot:hover {
+            transform: translate(-50%, -50%) scale(1.7);
+            animation: none;
+        }
+        .dot.active {
+            background-color: var(--primary-color);
+            transform: translate(-50%, -50%) scale(2.5);
+            animation: none;
+            box-shadow: 0 0 15px 5px rgba(0, 86, 179, 0.7);
+            z-index: 11;
+        }
+
+        /* --- 6. Инфо-окно (Правая колонка) --- */
+        /* ЭТО ГЛАВНЫЕ ИЗМЕНЕНИЯ */
+        #info-box {
+            /* display: none; */ /* Заменили на visibility */
+            visibility: hidden; /* Скрыто, но ЗАНИМАЕТ МЕСТО */
+            opacity: 0;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+
+            /* Убрали position: absolute и z-index */
+
+            flex: 0 0 380px; /* Колонка фикс. ширины */
+            height: fit-content; /* Высота по содержимому */
+
+            background-color: var(--white-bg);
+            border-radius: 8px;
+            box-shadow: var(--shadow-light); /* Тень как у всех */
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .info-header {
+            padding: 15px 20px;
+            background-color: #f9f9f9;
+            border-bottom: 1px solid var(--border-color);
+            /* Добавили position: relative для кнопки "Закрыть" */
+            position: relative;
+        }
+        #info-title {
+            margin: 0;
+            color: var(--primary-color);
+            font-size: 1.2em;
+        }
+        .close-btn {
+            /* Позиция кнопки "Закрыть" теперь относительно .info-header */
+            position: absolute; top: 12px; right: 18px;
+            font-size: 28px; font-weight: bold;
+            color: #aaa; cursor: pointer;
+            line-height: 1;
+        }
+        .close-btn:hover { color: #333; }
+
+        #info-content {
+            padding: 15px 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        /* Стили для списков (без изменений) */
+        #info-content ul { list-style-type: none; padding-left: 0; margin: 0; }
+        #info-content li { padding: 10px; border-bottom: 1px solid #f0f0f0; }
+        #info-content li:last-child { border-bottom: none; }
+        .details-button, .back-button {
+            float: right;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.2s;
+        }
+        .details-button:hover, .back-button:hover { background-color: #00418a; }
+        .info-footer {
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-top: 1px solid var(--border-color);
+            text-align: right;
+        }
+        .back-button { float: none; }
+        .icon { margin-right: 8px; font-style: normal; }
+
+        /* --- 7. Адаптация для телефонов (без изменений) --- */
+        @media (max-width: 900px) {
+            .page-wrapper {
+                flex-direction: column; /* Все в столбик */
+                margin: 10px auto;
+            }
+            .sidebar {
+                flex: 1;
+                height: auto;
+                max-height: 250px;
+            }
+
+            #info-box {
+                width: auto; /* Сбрасываем фикс. ширину */
+                flex: 1; /* На всю ширину */
+                margin-top: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Интерактивная карта объектов</h1>
+
+    <div class="page-wrapper">
+
+        <aside class="sidebar">
+            <h2>Месторождения</h2>
+            <ul id="sidebar-list"></ul>
+        </aside>
+
+        <main class="map-wrapper"> <div class="map-container">
+                <img src="map.jpg" alt="Карта Казахстана">
+                </div>
+            </main>
+
+        <aside id="info-box">
+            <div class="info-header">
+                <span class="close-btn" onclick="closeInfo()">&times;</span>
+                <h3 id="info-title"></h3>
+            </div>
+            <div id="info-content"></div>
+            </aside>
+
+    </div> <script>
+        // ==========================================================
+        // ШАГ 1: ВАША ГЛАВНАЯ "БАЗА ДАННЫХ"
+        // ==========================================================
+        //
+        // ВАШИ ДАННЫЕ (ОСТАЮТСЯ БЕЗ ИЗМЕНЕНИЙ)
+        //
+        const fieldData = {
+
+            "akshabulak": {
+                name: "Месторождение 'Акшабулак'",
+                coords: { left: "63.03%", top: "66.36%" },
+                equipment: [
+                    {
+                        type: "computer",
+                        id: "AKS-SRV-001 (Сервер ЦОД)",
+                        details: {
+                            "Процессор": "Intel Xeon Gold 6130",
+                            "Мат. плата": "Supermicro X11DPL-i",
+                            "ОЗУ": "256GB DDR4 ECC",
+                            "Накопитель": "4x 2TB SAS (RAID 10)",
+                            "ОС": "VMware ESXi 7.0",
+                            "Год сборки": "2019 г."
+                        }
+                    },
+                    {
+                        type: "computer",
+                        id: "AKS-OPR-005 (Оператор)",
+                        details: {
+                            "Процессор": "Intel Core i5-10400",
+                            "Мат. плата": "ASUS PRIME H410M-E",
+                            "ОЗУ": "16GB DDR4",
+                            "Накопитель": "512GB SSD SATA",
+                            "ОС": "Windows 10 Pro",
+                            "Год сборки": "2021 г."
+                        }
+                    }
+                ]
+            },
+
+            "nuraly": {
+                name: "Месторождение 'Нуралы'",
+                coords: { left: "61.61%", top: "66.93%" },
+                equipment: [
+                    {
+                        type: "computer",
+                        id: "NRL-COMP-001 (Геолог)",
+                        details: {
+                            "Модель": "Dell Latitude Rugged",
+                            "Процессор": "Intel Core i7-8650U",
+                            "Мат. плата": "Встроенная (Dell)",
+                            "ОЗУ": "16GB DDR4",
+                            "Накопитель": "512GB SSD",
+                            "Год сборки": "2020 г."
+                        }
+                    }
+                ]
+            },
+
+            "poltoratskoye": {
+                name: "Месторождение 'Полторацкое'",
+                coords: { left: "89.38%", top: "82.84%" },
+                equipment: [
+                    {
+                        type: "computer",
+                        id: "POL-NOTE-001 (Инженер)",
+                        details: {
+                            "Модель": "Panasonic Toughbook CF-31",
+                            "Процессор": "Intel Core i5-5300U",
+                            "Мат. плата": "Встроенная (Panasonic)",
+                            "ОЗУ": "8GB DDR3",
+                            "Накопитель": "256GB SSD SATA",
+                            "ОС": "Windows 10 Pro",
+                            "Год сборки": "2017 г."
+                        }
+                    },
+                    {
+                        type: "printer",
+                        id: "POL-PRN-001 (Офис)",
+                        details: {
+                            "Модель": "Kyocera Ecosys M2040dn",
+                            "Картридж": "TK-1170",
+                            "Год установки": "2019 г."
+                        }
+                    }
+                ]
+            }
+        };
+
+        // ==========================================================
+        // ШАГ 2: ЛОГИКА ПРИЛОЖЕНИЯ
+        // ==========================================================
+
+        const sidebarList = document.getElementById('sidebar-list');
+        const mapContainer = document.querySelector('.map-container');
+        const infoBox = document.getElementById('info-box');
+        const infoTitle = document.getElementById('info-title');
+        const infoContent = document.getElementById('info-content');
+
+        // Инициализация (без изменений)
+        function initializeMap() {
+            sidebarList.innerHTML = '';
+            document.querySelectorAll('.dot').forEach(dot => dot.remove());
+
+            for (const fieldId in fieldData) {
+                const field = fieldData[fieldId];
+                // 1. Создаем элемент в боковом списке
+                const li = document.createElement('li');
+                li.innerText = field.name;
+                li.setAttribute('onclick', `showInfo('${fieldId}')`);
+                li.id = `sidebar-${fieldId}`;
+                sidebarList.appendChild(li);
+                // 2. Создаем точку (метку) на карте
+                const dot = document.createElement('a');
+                dot.className = 'dot';
+                dot.id = `dot-${fieldId}`;
+                dot.style.left = field.coords.left;
+                dot.style.top = field.coords.top;
+                dot.setAttribute('onclick', `showInfo('${fieldId}')`);
+                mapContainer.appendChild(dot);
+            }
+        }
+
+        /**
+         * Показывает инфо (список оборудования)
+         */
+        function showInfo(fieldId) {
+            const field = fieldData[fieldId];
+            if (!field) return;
+
+            highlightDot(fieldId);
+            infoTitle.innerText = field.name;
+
+            let contentHtml = '<ul>';
+            if (field.equipment && field.equipment.length > 0) {
+                field.equipment.forEach((item, index) => {
+                    const icon = item.type === 'computer' ? '💻' : '🖨️';
+                    contentHtml += `
+                        <li>
+                            <span class="icon">${icon}</span>
+                            ${item.id}
+                            <button class="details-button" onclick="showDetails('${fieldId}', ${index})">
+                                Подробнее
+                            </button>
+                        </li>
+                    `;
+                });
+            } else {
+                contentHtml += '<li><p>Данные об оборудовании отсутствуют.</p></li>';
+            }
+            contentHtml += '</ul>';
+
+            const footer = infoBox.querySelector('.info-footer');
+            if(footer) footer.remove();
+
+            infoContent.innerHTML = contentHtml;
+
+            // --- ИЗМЕНЕНИЕ ---
+            // infoBox.style.display = 'block';
+            infoBox.style.visibility = 'visible';
+            infoBox.style.opacity = '1';
+
+            scrollToInfoBoxOnMobile();
+        }
+
+        /**
+         * Показывает детальную информацию
+         */
+        function showDetails(fieldId, equipmentIndex) {
+            const item = fieldData[fieldId].equipment[equipmentIndex];
+            if (!item) return;
+
+            const icon = item.type === 'computer' ? '💻' : '🖨️';
+            infoTitle.innerHTML = `<span class="icon">${icon}</span> ${item.id}`;
+
+            let contentHtml = '<ul>';
+            for(const key in item.details) {
+                contentHtml += `
+                    <li>
+                        <strong>${key}:</strong> ${item.details[key]}
+                    </li>
+                `;
+            }
+            contentHtml += '</ul>';
+            infoContent.innerHTML = contentHtml;
+
+            const oldFooter = infoBox.querySelector('.info-footer');
+            if(oldFooter) oldFooter.remove();
+
+            const footerHtml = `
+                <div class="info-footer">
+                    <button class="back-button" onclick="showInfo('${fieldId}')">
+                        &larr; Назад к списку
+                    </button>
+                </div>
+            `;
+            infoContent.insertAdjacentHTML('afterend', footerHtml);
+
+            // --- ИЗМЕНЕНИЕ ---
+            // infoBox.style.display = 'block';
+            infoBox.style.visibility = 'visible';
+            infoBox.style.opacity = '1';
+        }
+
+        /**
+         * Закрывает инфо-окно
+         */
+        function closeInfo() {
+            // --- ИЗМЕНЕНИЕ ---
+            // infoBox.style.display = 'none';
+            infoBox.style.visibility = 'hidden';
+            infoBox.style.opacity = '0';
+
+            highlightDot(null); // Снимаем выделение
+        }
+
+        // Вспомогательные функции (без изменений)
+        function highlightDot(fieldId) {
+            document.querySelectorAll('.dot').forEach(dot => {
+                dot.classList.remove('active');
+            });
+            document.querySelectorAll('#sidebar-list li').forEach(li => {
+                li.style.backgroundColor = '';
+                li.style.color = '';
+            });
+
+            if (fieldId) {
+                const activeDot = document.getElementById(`dot-${fieldId}`);
+                if (activeDot) activeDot.classList.add('active');
+
+                const activeLi = document.getElementById(`sidebar-${fieldId}`);
+                if (activeLi) {
+                    activeLi.style.backgroundColor = 'var(--primary-color)';
+                    activeLi.style.color = 'var(--white-bg)';
+                }
+            }
+        }
+
+        function scrollToInfoBoxOnMobile() {
+            const isMobile = window.innerWidth <= 900;
+            if (isMobile) {
+                infoBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // ==========================================================
+        // ШАГ 3: ЗАПУСК ПРИ ЗАГРУЗКЕ
+        // ==========================================================
+        document.addEventListener('DOMContentLoaded', initializeMap);
+
+    </script>
+</body>
+</html>
